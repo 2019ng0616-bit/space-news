@@ -1,50 +1,5 @@
 name: Update News
 
-# 毎朝 自動実行する。手動実行も可能。
-#
-# v8: ワークフローの置き場所を、この公開リポジトリ（space-news）へ移した。
-# 理由は GitHub Actions の無料枠。非公開リポジトリでは月2,000分までだが、
-# フル実行は1回約2時間あり、毎日実行すると月約3,600分で枠を超えてしまう。
-# 公開リポジトリの標準ランナーは無料・無制限なので、ここに置けば
-# 実行時間の課金は発生しない。
-#
-# 構成は従来どおり:
-# - 非公開リポジトリ（space-news-dev）: コードと生成データ（data / cache）。
-#   ワークフローは DEV_REPO_TOKEN（space-news-dev だけに絞った fine-grained
-#   PAT）でチェックアウトし、data / cache のコミットも同じトークンで push する。
-#   コードやデータが公開されることはない。
-# - このリポジトリ（space-news、公開）: 生成されたサイト（docs/ の中身）だけ。
-#   公開はこのリポジトリ自身への push なので、組み込みの GITHUB_TOKEN で足りる
-#   （SITE_REPO_TOKEN は不要になった）。
-#
-# v8.1（2026-11-30）: 起動トリガーを GitHub のスケジュール1本（05:00 JST）に
-# 一本化した。従来は GitHub スケジュール2本（05:00 / 06:30 JST）に加えて
-# cron-job.org からも 05:00 に dispatch しており、1日最大3回起動していた。
-# 同時実行制御（concurrency）はキャンセルではなく順番待ちなので、
-# 重なった実行も後から全部走り、1回約2時間の実行が日に複数回起きて
-# Actions の無料枠（月2,000分）を数倍の速さで消費していた（枯渇の一因）。
-# cron-job.org のジョブは廃止する（移行ガイドの手順5は「付け替え」ではなく
-# 「ジョブの停止」に変更）。GitHub のスケジュールは数分〜数時間遅れたり
-# 稀にスキップされることがあるが、その場合は手動 dispatch で復旧する。
-#
-# 注意（v7からの差分）:
-# - 生成系のステップは dev/ の中で実行する（working-directory: dev）。
-# - 公開の rsync では '.github' を必ず除外する。このリポジトリには
-#   ワークフロー自身（.github/workflows/update-news.yml）が入っており、
-#   --delete で消してしまうと公開コミットに巻き込まれて事故になるため。
-# - モデルのキャッシュはリポジトリ単位なので、移行後の初回実行では
-#   キャッシュが空で、モデルの pull 分だけ余計に時間がかかる。
-#
-# 以下は v7 までの経緯（要約）:
-# v4: 手動実行にモード選択（full / html-only）を追加。スケジュール実行と
-#   cron-job.org からの dispatch は inputs を渡さないため full で動く。
-# v5: コミット直前に origin/main へ rebase してから push（最大3回リトライ）。
-#   rebase が競合した場合は上書きせずに失敗させる。
-# v6: Ollama の堅牢化。モデルキャッシュの復元をサーバー起動より前に移動し、
-#   本番前に最小の推論でスモークテスト（失敗時は再起動して1回再試行、
-#   それでも駄目なら実行を失敗させて前日の正常なサイトを残す）。
-# v7: rebase に --autostash（未ステージの docs/ 変更で rebase が拒否される
-#   問題の修正）。
 on:
   workflow_dispatch:
     inputs:
@@ -57,13 +12,13 @@ on:
         default: full
         required: true
   schedule:
-    # 05:00 JST = 20:00 UTC（前日）。1日1回だけ（v8.1で一本化）。
-    - cron: '0 20 * * *'
+    # 05:17 JST / 06:47 JST（予備）。正時は混雑で実行が落ちやすいため、ずらしている
+    - cron: '17 20 * * *'
+    - cron: '47 21 * * *'
 
 permissions:
   contents: write
 
-# 同時実行を防ぐ（実行中のものはキャンセルしない）
 concurrency:
   group: update-news
   cancel-in-progress: false
@@ -71,16 +26,11 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    # モデルのダウンロードとCPU推論に時間がかかるため余裕を持たせる
     timeout-minutes: 180
     steps:
-      # 非公開の開発リポジトリを dev/ にチェックアウトする。
-      # トークンはこのチェックアウトに保存され、後段の data / cache の
-      # push にもそのまま使われる。
       - name: Checkout dev repo (private)
         uses: actions/checkout@v4
         with:
-          # rebase できるよう全履歴を取得する
           fetch-depth: 0
           repository: 2019ng0616-bit/space-news-dev
           token: ${{ secrets.DEV_REPO_TOKEN }}
@@ -100,9 +50,6 @@ jobs:
         if: inputs.mode != 'html-only'
         run: curl -fsSL https://ollama.com/install.sh | sh
 
-      # モデル名は config.py の MODEL_NAME と一致させること
-      # キャッシュがあれば pull は即座に終わる
-      # モデルをキャッシュして毎回のダウンロード（数GB）を省略する
       - name: Cache Ollama models
         if: inputs.mode != 'html-only'
         uses: actions/cache@v4
@@ -131,8 +78,6 @@ jobs:
         if: inputs.mode != 'html-only'
         run: ollama pull gemma4:latest
 
-      # 本番前に最小の推論が実際に通るか確認する。失敗したらサーバーを
-      # 1回だけ再起動して再試行し、それでも駄目なら実行を失敗させる。
       - name: Smoke test Ollama
         if: inputs.mode != 'html-only'
         run: |
@@ -169,15 +114,11 @@ jobs:
         working-directory: dev
         run: python main.py
 
-      # html-only: 取得もAI要約もせず、保存済みデータからHTMLだけ作り直す
       - name: Regenerate HTML only (no fetch / no AI)
         if: inputs.mode == 'html-only'
         working-directory: dev
         run: python main.py --html-only
 
-      # 生成データ（data / cache）だけを非公開リポジトリにコミットする。
-      # docs/ は公開リポジトリへ別ステップで送るため、ここには含めない。
-      # html-only のときは data / cache に変化がないため、通常はコミットなしで終わる。
       - name: Commit data and cache if changed
         working-directory: dev
         run: |
@@ -189,7 +130,6 @@ jobs:
             exit 0
           fi
           git commit -m "chore: auto update news"
-          # 実行中に main が進んでいても、自分のコミットを載せ直してから push する
           for attempt in 1 2 3; do
             git fetch origin main
             if ! git rebase --autostash origin/main; then
@@ -207,8 +147,6 @@ jobs:
           echo "Push failed after 3 attempts"
           exit 1
 
-      # 公開リポジトリ（このリポジトリ自身）を site/ にチェックアウトする。
-      # 自リポジトリなので組み込みの GITHUB_TOKEN で読み書きできる。
       - name: Checkout public site repo (this repo)
         uses: actions/checkout@v4
         with:
@@ -216,10 +154,9 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           path: site
 
-      # 生成されたサイト（dev/docs/ の中身）を公開リポジトリのルートへ同期して push する。
-      # '.github' の除外が必須（ワークフロー自身を --delete で消さないため）。
       - name: Publish site
         run: |
+          # '.github' の除外が必須（--delete でワークフロー自身を消さないため）
           rsync -a --delete --exclude '.git' --exclude '.github' dev/docs/ site/
           cd site
           git config user.name "github-actions[bot]"
