@@ -111,6 +111,8 @@ jobs:
           key: ollama-models-gemma4-v1
 
       - name: Start Ollama server
+        env:
+          OLLAMA_NUM_PARALLEL: "4"
         if: inputs.mode != 'html-only'
         run: |
           nohup ollama serve > /tmp/ollama-serve.log 2>&1 &
