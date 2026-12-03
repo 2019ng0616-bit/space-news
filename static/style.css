@@ -373,6 +373,15 @@ section{
 }
 
 /* ソース見出し */
+/* トピックセクションなど、見出しと媒体名が異なる場合にカードへ出す媒体名 */
+.card-source{
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:0.1em;
+    color:#4ea1ff;
+    margin-bottom:8px;
+}
+
 .source{
     border-left:6px solid #4ea1ff;
     padding-left:15px;
