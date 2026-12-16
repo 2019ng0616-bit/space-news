@@ -577,6 +577,109 @@ footer{
 }
 
 /* サイトフッター（全ページ共通） */
+/* 読みもの（note/Zennへの導線） */
+.reading-strip{
+    max-width:1080px;
+    margin:30px auto 0;
+    padding:0 20px;
+    text-align:left;
+}
+
+.reading-heading{
+    margin:0 0 8px;
+    color:#9db8ff;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:0.18em;
+    text-align:center;
+}
+
+.reading-lead{
+    margin:0 0 14px;
+    color:#8ea3c7;
+    font-size:13px;
+    line-height:1.6;
+    text-align:center;
+}
+
+.reading-list{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    justify-content:center;
+}
+
+.reading-card{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    flex:1 1 260px;
+    max-width:340px;
+    padding:14px 16px;
+    background:rgba(5,8,20,0.35);
+    border:1px solid rgba(255,255,255,0.1);
+    border-radius:14px;
+    backdrop-filter:blur(10px);
+    text-decoration:none;
+}
+
+.reading-card:hover{
+    border-color:rgba(120,170,255,0.45);
+    background:rgba(20,34,66,0.45);
+}
+
+.reading-badge{
+    align-self:flex-start;
+    padding:2px 9px;
+    border-radius:999px;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:0.06em;
+}
+
+.reading-badge.is-free{
+    color:#9fe8c0;
+    border:1px solid rgba(110,220,160,0.5);
+}
+
+.reading-badge.is-paid{
+    color:#ffd9a0;
+    border:1px solid rgba(255,190,110,0.55);
+}
+
+.reading-title{
+    color:#eaf1ff;
+    font-size:15px;
+    font-weight:700;
+    line-height:1.55;
+}
+
+.reading-desc{
+    color:#8ea3c7;
+    font-size:13px;
+    line-height:1.6;
+}
+
+.reading-links{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px 22px;
+    justify-content:center;
+    margin:16px 0 0;
+    font-size:14px;
+}
+
+.reading-links a{
+    color:#cfe0ff;
+    font-weight:700;
+    text-decoration:none;
+}
+
+.reading-links a:hover{
+    color:#ffffff;
+    text-decoration:underline;
+}
+
 .site-footer{
     padding:28px 20px 36px;
     font-size:13px;
